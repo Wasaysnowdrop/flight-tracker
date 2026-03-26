@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>✈️ Flight Tracker - Real Time</title>
+  <style>
+    /* ===== RESET & BASE ===== */
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #0a0a2e, #1a1a4e, #0d0d3b);
+      min-height: 100vh;
+      color: #fff;
+    }
+    .container { max-width: 850px; margin: 0 auto; padding: 20px; }
+
+    /* ===== HEADER ===== */
+    .header { text-align: center; padding: 40px 0 10px; }
+    .header h1 {
+      font-size: 2.6rem;
+      background: linear-gradient(to right, #00d2ff, #3a7bd5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p { color: #8892b0; margin-top: 8px; font-size: 1.05rem; }
+
+    /* ===== SEARCH ===== */
+    .search-box { display: flex; gap: 10px; margin: 30px 0 10px; }
+    .search-box input {
+      flex: 1; padding: 15px 20px; border-radius: 12px;
+      border: 2px solid #2a2a5e; background: rgba(255,255,255,.06);
+      color: #fff; font-size: 1.1rem; outline: none;
+      transition: border-color .3s;
+    }
+    .search-box input:focus { border-color: #3a7bd5; }
+    .search-box input::placeholder { color: #5a5a8a; }
+    .search-box button {
+      padding: 15px 30px; border-radius: 12px; border: none;
+      background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+      color: #fff; font-size: 1.1rem; cursor: pointer;
+      font-weight: 700; transition: transform .2s, box-shadow .2s;
+    }
+    .search-box button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 25px rgba(58,123,213,.4);
+    }
+    .examples { text-align: center; color: #5a5a8a; font-size: .9rem; }
+    .examples span {
+      color: #3a7bd5; cursor: pointer; margin: 0 4px;
+      transition: color .2s;
+    }
+    .examples span:hover { color: #00d2ff; }
+
+    /* ===== LOADING ===== */
+    .loading { text-align: center; padding: 40px; display: none; }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid rgba(255,255,255,.1);
+      border-top-color: #3a7bd5;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== ERROR ===== */
+    .error-msg {
+      text-align: center; padding: 25px; color: #f44336;
+      display: none; background: rgba(244,67,54,.08);
+      border-radius: 12px; border: 1px solid rgba(244,67,54,.2);
+      margin-top: 20px; font-size: 1rem;
+    }
+
+    /* ===== FLIGHT CARD ===== */
+    .flight-card {
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 18px; padding: 30px; margin-top: 25px;
+      backdrop-filter: blur(12px); display: none;
+      animation: fadeUp .5s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .flight-header {
+      display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 20px;
+    }
+    .flight-number { font-size: 1.6rem; font-weight: 800; color: #00d2ff; }
+    .airline-name  { color: #8892b0; font-size: .92rem; margin-top: 2px; }
+
+    /* Status Badges */
+    .badge {
+      padding: 7px 16px; border-radius: 20px;
+      font-weight: 700; font-size: .82rem;
+      text-transform: uppercase; letter-spacing: .5px;
+    }
+    .badge-active    { background: rgba(0,200,83,.15);  color: #00c853; border: 1px solid rgba(0,200,83,.3); }
+    .badge-landed    { background: rgba(33,150,243,.15); color: #2196f3; border: 1px solid rgba(33,150,243,.3); }
+    .badge-scheduled { background: rgba(255,193,7,.15);  color: #ffc107; border: 1px solid rgba(255,193,7,.3); }
+    .badge-cancelled { background: rgba(244,67,54,.15);  color: #f44336; border: 1px solid rgba(244,67,54,.3); }
+    .badge-default   { background: rgba(158,158,158,.15);color: #9e9e9e; border: 1px solid rgba(158,158,158,.3); }
+
+    /* Route Display */
+    .flight-date { text-align: center; color: #5a5a8a; font-size: .88rem; margin-bottom: 15px; }
+    .route {
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; margin: 20px 0;
+    }
+    .airport { text-align: center; flex: 1; }
+    .airport .code { font-size: 2.2rem; font-weight: 800; }
+    .airport .name { color: #8892b0; font-size: .82rem; margin-top: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .airport .time { color: #00d2ff; font-size: 1.15rem; font-weight: 700; margin-top: 8px; }
+    .airport .label { color: #5a5a8a; font-size: .72rem; text-transform: uppercase; margin-top: 2px; }
+
+    .route-mid { flex: 0.8; text-align: center; }
+    .route-line {
+      height: 2px; background: linear-gradient(to right, #3a7bd5, #00d2ff);
+      margin: 0 10px; position: relative;
+    }
+    .route-mid .plane { font-size: 1.6rem; }
+
+    /* Details Grid */
+    .details {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr));
+      gap: 12px; margin-top: 25px; padding-top: 25px;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .detail {
+      background: rgba(255,255,255,.03); padding: 14px;
+      border-radius: 10px;
+    }
+    .detail .dl { color: #5a5a8a; font-size: .75rem; text-transform: uppercase; margin-bottom: 4px; }
+    .detail .dv { font-size: 1.05rem; font-weight: 600; }
+    .delay-val { color: #f44336 !important; }
+
+    .footer {
+      text-align: center; padding: 40px 0 20px;
+      color: #3a3a6a; font-size: .8rem;
+    }
+
+    /* Responsive */
+    @media(max-width:600px){
+      .header h1 { font-size: 1.8rem; }
+      .search-box { flex-direction: column; }
+      .route { flex-direction: column; gap: 5px; }
+      .route-mid { transform: rotate(90deg); margin: 5px 0; }
+      .airport .code { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>✈️ Flight Tracker</h1>
+    <p>Enter any flight number — get real-time data instantly</p>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-box">
+    <input type="text" id="flightInput"
+           placeholder="Flight number (e.g. PK300, EK601)"
+           onkeydown="if(event.key==='Enter') searchFlight()" />
+    <button onclick="searchFlight()">🔍 Track</button>
+  </div>
+  <div class="examples">
+    Try:
+    <span onclick="quick('PK300')">PK300</span> |
+    <span onclick="quick('EK601')">EK601</span> |
+    <span onclick="quick('BA303')">BA303</span> |
+    <span onclick="quick('QR600')">QR600</span> |
+    <span onclick="quick('TK700')">TK700</span>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Searching flight data…</p>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-msg" id="error"></div>
+
+  <!-- RESULT CARD -->
+  <div class="flight-card" id="card"></div>
+
+  <div class="footer">Powered by AviationStack · Hosted on Vercel · 100% Free</div>
+</div>
+
+<script>
+/* ========== MAIN SEARCH ========== */
+async function searchFlight() {
+  const input = document.getElementById('flightInput');
+  const flight = input.value.trim().toUpperCase().replace(/\s+/g, '');
+
+  if (!flight) { showError('⚠️ Please enter a flight number!'); return; }
+
+  showLoading(true);
+  hideError();
+  hideCard();
+
+  try {
+    const res  = await fetch(`/api/flight?flight=${encodeURIComponent(flight)}`);
+    const json = await res.json();
+
+    // API error check
+    if (json.error) {
+      showError('❌ API Error: ' + (json.error.message || json.error.info || 'Unknown error'));
+      return;
+    }
+
+    if (json.data && json.data.length > 0) {
+      renderCard(json.data[0]);
+    } else {
+      showError(`😕 No data found for "${flight}". Check the flight number and try again.`);
+    }
+  } catch (err) {
+    showError('🌐 Network error — please check your internet and try again.');
+    console.error(err);
+  } finally {
+    showLoading(false);
+  }
+}
+
+/* ========== RENDER FLIGHT CARD ========== */
+function renderCard(f) {
+  const card   = document.getElementById('card');
+  const status = (f.flight_status || 'unknown').toLowerCase();
+
+  const depTime = fmtTime(f.departure?.estimated || f.departure?.actual || f.departure?.scheduled);
+  const arrTime = fmtTime(f.arrival?.estimated   || f.arrival?.actual   || f.arrival?.scheduled);
+  const date    = fmtDate(f.flight_date || f.departure?.scheduled);
+
+  let detailsHTML = '';
+  const addDetail = (label, value, cls) => {
+    if (value) detailsHTML += `<div class="detail"><div class="dl">${label}</div><div class="dv ${cls||''}">${value}</div></div>`;
+  };
+
+  addDetail('Dep Terminal',  f.departure?.terminal);
+  addDetail('Dep Gate',      f.departure?.gate);
+  addDetail('Arr Terminal',  f.arrival?.terminal);
+  addDetail('Arr Gate',      f.arrival?.gate);
+  addDetail('Baggage Belt',  f.arrival?.baggage);
+  addDetail('Dep Delay',     f.departure?.delay ? f.departure.delay + ' min' : null, 'delay-val');
+  addDetail('Arr Delay',     f.arrival?.delay   ? f.arrival.delay   + ' min' : null, 'delay-val');
+  addDetail('Aircraft',      f.aircraft?.iata);
+  addDetail('Registration',  f.aircraft?.registration);
+
+  if (f.live) {
+    addDetail('Altitude',    Math.round(f.live.altitude)  + ' m');
+    addDetail('Speed',       Math.round(f.live.speed_horizontal) + ' km/h');
+    addDetail('Direction',   f.live.direction + '°');
+    addDetail('Latitude',    f.live.latitude?.toFixed(4));
+    addDetail('Longitude',   f.live.longitude?.toFixed(4));
+    addDetail('On Ground',   f.live.is_ground ? 'Yes' : 'No');
+  }
+
+  card.innerHTML = `
+    <div class="flight-header">
+      <div>
+        <div class="flight-number">${f.flight?.iata || flight}</div>
+        <div class="airline-name">${f.airline?.name || 'Unknown Airline'}</div>
+      </div>
+      <div class="badge ${badgeClass(status)}">${status}</div>
+    </div>
+
+    <div class="flight-date">${date}</div>
+
+    <div class="route">
+      <div class="airport">
+        <div class="code">${f.departure?.iata || '---'}</div>
+        <div class="name">${f.departure?.airport || ''}</div>
+        <div class="time">${depTime}</div>
+        <div class="label">Departure</div>
+      </div>
+      <div class="route-mid">
+        <div class="plane">✈</div>
+        <div class="route-line"></div>
+      </div>
+      <div class="airport">
+        <div class="code">${f.arrival?.iata || '---'}</div>
+        <div class="name">${f.arrival?.airport || ''}</div>
+        <div class="time">${arrTime}</div>
+        <div class="label">Arrival</div>
+      </div>
+    </div>
+
+    ${detailsHTML ? '<div class="details">' + detailsHTML + '</div>' : ''}
+  `;
+
+  card.style.display = 'block';
+}
+
+/* ========== HELPERS ========== */
+function badgeClass(s) {
+  const map = { active:'badge-active', landed:'badge-landed',
+    scheduled:'badge-scheduled', cancelled:'badge-cancelled' };
+  return map[s] || 'badge-default';
+}
+
+function fmtTime(str) {
+  if (!str) return '--:--';
+  const d = new Date(str);
+  if (isNaN(d)) return '--:--';
+  return d.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', hour12:true });
+}
+
+function fmtDate(str) {
+  if (!str) return '';
+  const d = new Date(str);
+  if (isNaN(d)) return str;
+  return d.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+}
+
+function showLoading(v) { document.getElementById('loading').style.display = v ? 'block' : 'none'; }
+function showError(msg)  { const e = document.getElementById('error'); e.textContent = msg; e.style.display = 'block'; }
+function hideError()     { document.getElementById('error').style.display = 'none'; }
+function hideCard()      { document.getElementById('card').style.display  = 'none'; }
+function quick(f)        { document.getElementById('flightInput').value = f; searchFlight(); }
+</script>
+
+</body>
+</html>
